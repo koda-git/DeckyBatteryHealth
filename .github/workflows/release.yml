@@ -1,0 +1,59 @@
+# Builds the plugin ZIP and publishes a GitHub release when a version tag is pushed.
+#
+#   1. Set "version" in package.json (e.g. 1.0.2) and commit it.
+#   2. git tag v1.0.2 && git push origin v1.0.2
+#
+# The tag must match package.json, or the run fails, so plugin managers
+# like DeckyHub never see a release whose version doesn't match its tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches package.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(jq -r .version package.json)"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $version"
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Package
+        run: |
+          name="$(jq -r .name plugin.json)"
+          mkdir -p "out/$name"
+          cp -r dist main.py plugin.json package.json LICENSE README.md "out/$name/"
+          [ -d assets ] && cp -r assets "out/$name/"
+          rm -f "out/$name"/dist/*.map
+          (cd out && zip -r "../$name-$GITHUB_REF_NAME.zip" "$name")
+          echo "ZIP=$name-$GITHUB_REF_NAME.zip" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$GITHUB_REF_NAME" --generate-notes

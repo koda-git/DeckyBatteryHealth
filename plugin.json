@@ -1,17 +1,13 @@
 {
   "name": "DeckyBatteryHealth",
   "author": "koda-git",
-  "flags": [
-    "debug",
-    "_root"
-  ],
+  "flags": [],
   "api_version": 1,
   "publish": {
     "tags": [
-      "template",
-      "root"
+      "battery"
     ],
-    "description": "Decky example plugin.",
+    "description": "Shows your Steam Deck's battery health.",
     "image": "https://opengraph.githubassets.com/1/SteamDeckHomebrew/PluginLoader"
   }
 }
